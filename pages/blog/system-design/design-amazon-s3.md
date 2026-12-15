@@ -43,5 +43,10 @@ The key features and guarantees that we want from this systems are :
 5. Cost Efficiency - Given the scale, keep the system cost efficient. Customer share the same infrastructure and resources so spining up seperate infrastructure for each customer is not efficient.
 
 
+## Architecture
 
+The idea starts from the storage device itself, which is a simple hard disk drive (HDD) or solid-state drive (SSD) on a server rack. This helps us in building the location of the data using storage stamp and location id. The storage stamp is a cluster of N racks with several storage nodes in each rack hosting several petabytes of data. Depending on the configuration, each storage stamp is max utilized for 70% - 80% of its capacity. 20% is kept reserved for handling rack failure within the stamps.
 
+> Each rack has redundant networking and power supply to ensure availability and reliability.
+
+This allows us to create a global and usable partitioned namespace that is addressable non-conflicting regardless of the storage nodes in this format: `S3:/<bucket_name>/<key_fragament_1>/<key_fragament_2>/.../<key_fragament_n>`. E
