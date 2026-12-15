@@ -242,3 +242,5 @@ flowchart LR
     H1 -.->|failover| H2
     H2 -.->|failover| H1
 ```
+
+In conclusion, video processing pipeline and live streaming are complex systems that involve multiple components but when broken down into smaller parts, they become more manageable.
