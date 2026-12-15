@@ -49,4 +49,52 @@ The idea starts from the storage device itself, which is a simple hard disk driv
 
 > Each rack has redundant networking and power supply to ensure availability and reliability.
 
-This allows us to create a global and usable partitioned namespace that is addressable non-conflicting regardless of the storage nodes in this format: `S3:/<bucket_name>/<key_fragament_1>/<key_fragament_2>/.../<key_fragament_n>`. E
+This allows us to create a global and usable partitioned namespace that is addressable non-conflicting regardless of the storage nodes in this format: `S3:/<bucket_name>/<key_fragament_1>/<key_fragament_2>/.../<key_fragament_n>`. This is what is used by a location service to track and manage the namespace (storage stamps) and replication of account/namespace across the storage stamps as a means of redundancy (Disaster Recovery).
+
+Every location service is deployed across multiple regions each having a mapping of storage stamps and their location by also updating the domain name system (DNS) to point to the location service.
+
+
+```mermaid
+flowchart TB
+    Note1["Redundancy is pre-req for availability"]
+    Note2["Even Location Svc is deployed multi-region<br/>& aware of everything"]
+
+    User(("User"))
+    Loc["Location Svc<br/>B1 → SS1<br/>B4 → SS4"]
+    DNS["DNS"]
+
+    VIP1["VIP"]
+    VIP2["VIP"]
+
+    subgraph C1["B1, B2, B3"]
+        direction LR
+        A1["Node"] ~~~ A2["Node"] ~~~ A3["Node"] ~~~ A4["..."] ~~~ A5["Node ✗"]
+    end
+
+    subgraph C2["B4, B5, B6, B7"]
+        direction LR
+        N1["Node"] ~~~ N2["Node"] ~~~ N3["Node"] ~~~ N4["..."] ~~~ N5["Node"]
+    end
+
+    Note2 -.-> Loc
+
+    User --> VIP1
+    User --> VIP2
+    User <--> DNS
+    DNS <--> Loc
+
+    Loc --- VIP1
+    Loc --- VIP2
+
+    VIP1 --- C1
+    VIP2 --- C2
+
+    classDef failed stroke:#ff6b6b,stroke-width:3px,stroke-dasharray:4 4
+    classDef note fill:none,stroke:none
+    class A5 failed
+    class Note1,Note2 note
+
+    linkStyle 9,10 stroke:#ff6b6b,stroke-width:2px
+    linkStyle 11,12 stroke:#e6d65c,stroke-width:2px
+
+```
