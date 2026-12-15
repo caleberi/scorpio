@@ -1,14 +1,18 @@
 ---
-title: 'Learning about youtube video processing pipeline'
+title: 'Processing Youtube Uploads, HLS And Live Streaming'
 summary: 'Notes from Arpit class on youtube video processing pipeline'
 authors:
   - 'Adewole Caleb'
 date: '2026-11-05'
 topics:
-  - 'Caching'
+  - 'HLS'
+  - 'Live Streaming'
   - 'Engineering'
   - 'Servers'
   - 'Disk'
+  - 'Video Processing'
+  - 'M3U8'
+  - 'Hotstar'
 type: 'Blog'
 image: '![image](../../../blobs/cover63.webp)'
 ---
@@ -194,3 +198,47 @@ Master m3u8 file does not change playlist m3u8 can change, but only new lines ca
 Clients know its resolution and network strength so, depending on this information, it fetches the corresponding segments from CDN (using m3u8 file)
 The resolution mentioned say 720p, so it will fetch the 720p segments from CDN using file url `<video-id>/<resolution>/segment-<number>.seg`
 
+## Playback Speed
+
+The media player skips N frames for a playback speed of Nx. For example, if the playback speed is 1.5x, the media player will skip 1 frame for every 1.5 frames. This is why the video playback speed is not constant.
+
+## Hotstar
+
+Taking a look at Hotstar's live streaming pipeline, we can see that it is a complex system that involves multiple components.
+It starts right off the cricket pitch when the camera man captures the live action and streams it to the broadcast center room where ads and other effect are added to the video before being uploaded via RTMP (Real-Time Messaging Protocol) to stream capture server interval of every assumed 10 seconds. On the server, the file is brokend into segments and uploaded to S3. The segments are then transcoded into different resolutions and uploaded to CDN like cloudfront or akamai. The m3u8 file is also uploaded to S3 and served to the clients. The clients can then play the video back as it downloads the chunks. This is why it is called live streaming.
+
+To prevent downtime, m3u8 is re-polled for new chunks every 10 seconds. A muti-CDN architecture is used to ensure that the video is available to the clients in the event of a CDN failure. For example, 80% of the traffic is served from CloudFront and 20% from Akamai.
+
+For authentication, The player passes the query param `auth_token` to the m3u8 file url. The CDN server validates the token and if valid, the player is allowed to play the video. The actual backend request for a token from the CDN server via certificate based authentication before the user's video request is made.
+
+```mermaid
+flowchart LR
+    A[Camera at cricket pitch] --> B[Broadcast center<br/>ads and effects added]
+    B -->|RTMP, ~10s intervals| C[Stream capture server]
+    C --> D[Split into segments]
+    D --> E[(S3<br/>raw segments)]
+    E --> F[Transcoder<br/>multiple resolutions]
+    F --> G[(S3<br/>transcoded segments<br/>+ m3u8 manifest)]
+
+    G --> H1[CloudFront<br/>~80% of traffic]
+    G --> H2[Akamai<br/>~20% of traffic]
+
+    subgraph Auth[Authentication]
+        direction TB
+        K[Backend] -->|1. request token<br/>certificate-based auth| L[CDN auth server]
+        L -->|2. auth_token| K
+    end
+
+    K -->|3. auth_token| I[Client player]
+
+    I -->|4. GET m3u8?auth_token=...| H1
+    I -->|4. GET m3u8?auth_token=...| H2
+    H1 -->|token validated:<br/>m3u8 + chunks| I
+    H2 -->|token validated:<br/>m3u8 + chunks| I
+
+    I --> J[Live playback]
+    I -.->|re-poll m3u8 every 10s<br/>for new chunks| H1
+    I -.->|re-poll m3u8 every 10s<br/>for new chunks| H2
+    H1 -.->|failover| H2
+    H2 -.->|failover| H1
+```
