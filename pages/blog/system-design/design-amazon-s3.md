@@ -98,3 +98,6 @@ flowchart TB
     linkStyle 11,12 stroke:#e6d65c,stroke-width:2px
 
 ```
+Location service can add new storage stamps to the system as needed to handle the growing data. If when a storage stamp gets full, a new storage stamp is added to the system. New accounts or bucket are mapped to the new stamp and if one account is huge some part of the data is moved to the new stamp or a split of namespace of existing one is relocated via load balancing.
+
+
