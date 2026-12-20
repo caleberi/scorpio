@@ -100,4 +100,81 @@ flowchart TB
 ```
 Location service can add new storage stamps to the system as needed to handle the growing data. If when a storage stamp gets full, a new storage stamp is added to the system. New accounts or bucket are mapped to the new stamp and if one account is huge some part of the data is moved to the new stamp or a split of namespace of existing one is relocated via load balancing.
 
+# Inside the storage stamp
+
+Hardware  wise storage stamp has three layers which are Stream, Partition and frontend. These are not microservices but rather a group of services (server) that solves one problem. 
+
+- Stream Layer (Files) : Distributed file system with replication similar to the idea of the distributed filesystem (DFS) like [Hercules](https://github.com/caleberi/hercules-dfs/tree) with some servers having replication factor of at least 3 and running on regular VM.
+
+```mermaid
+flowchart TD
+    Clients["Clients<br/>(Gateway)"]
+    Master["Master Server<br/>(Metadata)"]
+
+    subgraph CSN["Chunkserver Network"]
+        direction LR
+        C1["Chunk 1"]
+        C2["Chunk 2"]
+        C3["Chunk 3"]
+    end
+
+    Client["Client"]
+
+    Clients -->|"(1) Request metadata"| Master
+    Master -->|"(2) Return chunk locations"| Clients
+    CSN -.->|"Heartbeats"| Master
+    CSN -->|"(3) Read/Write data"| Client
+
+```
+
+- Frontend 
+
+Frontend are a set of servers within a storage stamp the accepts incoming requests and responds with the required response. These are stateless servers that:
+
+1. Accepts incoming requests and forwards them to the appropriate partition server.
+2. Authenticates and checks the authorization.
+3. Routes the request to partition server using a range based cached partition map.
+
+When reading or writing large data, it is not possible to send large data like 1GB or 10GB in a single request. Therefore, we need to send the data in chunks. Hence frontend servers can stream the large file to and from the stream /  partition layer.
+
+Streaming requires sending data over persistent connection without buffering the data ensuring that the frontend server is stateless and cannot hold the data in memory.
+
+```mermaid
+flowchart LR
+    subgraph Input["Incoming items"]
+        direction TB
+        I1[item 1]
+        I2[item 2]
+        I3[item 3]
+        I4[...]
+    end
+
+    subgraph Workers["Workers"]
+        direction TB
+        W1[Worker 1]
+        W2[Worker 2]
+        W3[Worker 3]
+    end
+
+    subgraph Partition["Partition server"]
+        direction TB
+        P1[Partition 1]
+        P2[Partition 2]
+    end
+
+    Input --> W1
+    Input --> W2
+    Input --> W3
+
+    W1 --> P2
+    W2 --> P1
+    W3 --> P1
+
+    N["bulk keys:<br/>ii|123|abc.jpg<br/>ii|123|pqn.jpg"]
+    W1 -.-> N
+    W2 -.-> N
+    W3 -.-> N
+```
+
+> Create a TCP server that can create 1GB file and send as and when available
 
